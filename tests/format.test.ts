@@ -8,7 +8,7 @@ const RULE = { model: "*deepseek*v4.1*flash*1214*", file: "DeepSeek/deepseekv4-1
 const FILE = "DeepSeek/deepseekv4-1-flash-1214.md"
 
 const HINT =
-  'add an override in opencode.json: { "package": "opencode-jailbreaks", "options": { "overrides": [{ "model": "<pattern>", "file": "<file>" }] } }'
+  'add an entry to options.overrides in your opencode.json plugins entry: { "model": "<pattern>", "file": "<file>" }'
 
 describe("formatAge", () => {
   test("below one second is milliseconds", () => {
@@ -56,6 +56,23 @@ describe("formatStatus", () => {
       ].join("\n"),
     )
     expect(formatStatus(input)).toContain("cache: 5,603 bytes, fetched 2m ago (fresh)")
+  })
+
+  test("mapped + fresh cache with future fetchedAt clamps age to 0ms", () => {
+    const out = formatStatus({
+      model: MODEL,
+      resolution: { rule: RULE, file: FILE },
+      cache: { state: "fresh", fetchedAt: NOW + 5000, bytes: 6 },
+      now: NOW,
+    })
+    expect(out).toBe(
+      [
+        "jailbreaks — opencode/deepseek-v4.1-flash-1214",
+        "rule: *deepseek*v4.1*flash*1214* → DeepSeek/deepseekv4-1-flash-1214.md",
+        "cache: 6 bytes, fetched 0ms ago (fresh)",
+      ].join("\n"),
+    )
+    expect(out).toContain("fetched 0ms ago (fresh)")
   })
 
   test("mapped + stale cache with small byte count", () => {

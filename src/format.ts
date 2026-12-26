@@ -9,7 +9,7 @@ export interface StatusInput {
 }
 
 const OVERRIDE_HINT =
-  'add an override in opencode.json: { "package": "opencode-jailbreaks", "options": { "overrides": [{ "model": "<pattern>", "file": "<file>" }] } }'
+  'add an entry to options.overrides in your opencode.json plugins entry: { "model": "<pattern>", "file": "<file>" }'
 
 export function formatAge(ms: number): string {
   if (ms < 1000) return `${ms}ms`
@@ -23,7 +23,7 @@ function formatCache(cache: CacheStatus, now: number): string {
   if (cache.state === "missing") return "cache: not cached yet (fetches on the next model call)"
   if (cache.state === "error") return `cache: fetch failed — ${cache.error ?? "unknown error"}`
   const bytes = (cache.bytes ?? 0).toLocaleString("en-US")
-  const age = formatAge(now - (cache.fetchedAt ?? now))
+  const age = formatAge(Math.max(0, now - (cache.fetchedAt ?? now)))
   return `cache: ${bytes} bytes, fetched ${age} ago (${cache.state})`
 }
 
