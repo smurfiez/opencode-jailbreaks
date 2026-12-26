@@ -40,7 +40,10 @@ export function parseConfig(options: unknown): Config {
 
   return {
     disabled: typeof opts.disabled === "boolean" ? opts.disabled : DEFAULTS.disabled,
-    ttlMs: positiveNumber(opts.ttlHours) ? opts.ttlHours * 3_600_000 : DEFAULTS.ttlMs,
+    ttlMs:
+      positiveNumber(opts.ttlHours) && Number.isFinite(opts.ttlHours * 3_600_000)
+        ? opts.ttlHours * 3_600_000
+        : DEFAULTS.ttlMs,
     failureCooldownMs: nonNegativeNumber(opts.failureCooldownMs)
       ? opts.failureCooldownMs
       : DEFAULTS.failureCooldownMs,

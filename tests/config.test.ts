@@ -34,13 +34,19 @@ describe("parseConfig", () => {
     })
     expect(c).toEqual(DEFAULTS)
   })
+  test("ttlHours overflow falls back to default 24h", () => {
+    expect(parseConfig({ ttlHours: 1e308 }).ttlMs).toBe(86_400_000)
+  })
   test("invalid override entries are dropped", () => {
     const c = parseConfig({ overrides: [
       { model: "*ok*", file: "ok.md" },
       { model: "", file: "x.md" },
+      { model: "   ", file: "x.md" },
       { model: "*x*" },
       { model: "*x*", file: 7 },
+      { model: "*x*", file: "   " },
       { model: "*x*", file: "ok.md", provider: "" },
+      { model: "*x*", file: "ok.md", provider: "   " },
       "garbage", null,
     ]})
     expect(c.overrides).toEqual([{ model: "*ok*", file: "ok.md" }])
