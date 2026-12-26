@@ -167,11 +167,13 @@ Registered for the whole plugin lifetime (cleanup disposes). Runs async; timeout
   3. else `ctx.model.default()` (its `data` is a `ModelInfo | null`, use `providerID` + `id`);
   4. else report "no model resolved".
   This keeps `/jailbreaks` agreeing with what actually gets injected.
-- Output is shown with `ctx.session.synthetic({ sessionID, text, description: "jailbreaks" })`
-  (a session note; no model turn).
+- Output is shown with
+  `ctx.session.synthetic({ sessionID, text, description: "jailbreaks", resume: false })`
+  (a session note; no model turn). `resume: false` means the note does not start a model turn;
+  OpenCode delivers a queued synthetic note to the model on the session's next run.
 - `/jailbreaks` → lines: model, matched rule (`pattern → file`) or "no rule matches", cache line
-  (`<bytes> bytes, fetched <age> ago (fresh|stale)` / `not cached`), hint about `overrides` when
-  unmapped.
+  (`<bytes> bytes, fetched <age> ago (fresh|stale)` / `not cached`), and when unmapped:
+  `add an entry to options.overrides in your opencode.json plugins entry: { "model": "<pattern>", "file": "<file>" }`.
 - `/jailbreaks refresh` → drop this model's file from memory + storage, fetch now, report result
   or the error text. No outbound fetch for a model with no matched file.
 

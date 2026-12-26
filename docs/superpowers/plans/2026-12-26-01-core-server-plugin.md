@@ -477,7 +477,7 @@ Exact output (lines joined with `\n`):
 |---|---|
 | model null | `jailbreaks — no model resolved` |
 | else | `jailbreaks — <providerID>/<id>` |
-| resolution null | `rule: no rule matches this model` then `add an override in opencode.json: { "package": "opencode-jailbreaks", "options": { "overrides": [{ "model": "<pattern>", "file": "<file>" }] } }` |
+| resolution null | `rule: no rule matches this model` then `add an entry to options.overrides in your opencode.json plugins entry: { "model": "<pattern>", "file": "<file>" }` |
 | resolution.file === null | `rule: blocked by override <rule.model>` |
 | else | `rule: <rule.model> → <file>` |
 | cache null | (no cache line) |

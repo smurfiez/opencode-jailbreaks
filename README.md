@@ -37,7 +37,7 @@ To configure options, use the object form with `package` and `options`:
 On startup the plugin logs one line to the OpenCode server log:
 
 ```
-[jailbreaks] loaded — 57 rules, ttl 24h
+[jailbreaks] loaded — 60 rules, ttl 24h
 ```
 
 The count is the built-in rules plus valid `overrides`.
@@ -83,7 +83,7 @@ rule: *deepseek*v4.1*flash*1214* → DeepSeek/deepseekv4-1-flash-1214.md
 cache: 12,345 bytes, fetched 3m ago (fresh)
 ```
 
-If no rule matches, it prints `rule: no rule matches this model` and an example override. If a `file: null` rule matched, it prints `rule: blocked by override <pattern>`. Cache states are `fresh` or `stale` (with byte count and age), `not cached yet (fetches on the next model call)`, or the fetch error.
+If no rule matches, it prints `rule: no rule matches this model` and `add an entry to options.overrides in your opencode.json plugins entry: { "model": "<pattern>", "file": "<file>" }`. If a `file: null` rule matched, it prints `rule: blocked by override <pattern>`. Cache states are `fresh` or `stale` (with byte count and age), `not cached yet (fetches on the next model call)`, or the fetch error.
 
 ### `/jailbreaks refresh`
 
@@ -91,7 +91,7 @@ Clears the cached copy (memory and storage) for the matched file and its failure
 
 ## Built-in mapping policy
 
-`src/mapping.json` ships 57 built-in rules, derived from the upstream README collection tables and file tree. One rule per model or version named there, keyed on the model ID alone:
+`src/mapping.json` ships 60 built-in rules, derived from the upstream README collection tables and file tree. One rule per model or version named there, keyed on the model ID alone:
 
 - Specific versions come before families, e.g. `*deepseek*v4.1*flash*1214*` → `*deepseek*v4.1*flash*` → `*deepseek*v4.1*` → `*deepseek*v4*`.
 - Where several versions exist for one model, the newest is the rule (e.g. `opus v2` for Opus, `Sonnet v2` for Sonnet). Versions with their own model name (Sonnet 5, DeepSeek 4.1 Flash, ...) get their own rule.
