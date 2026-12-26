@@ -24,6 +24,7 @@
   { "model": "*gpt-new*", "file": "0x8D jailbreaks/gpt-new.md" },
   { "model": "*chatgpt*free*tier*", "file": "OpenAI/ChatGPT free tier" },
   { "model": "*kimi*k3.1*", "file": "Moonshot AI/kimik3.1.md" },
+  { "model": "*kimi*k3.2*flash*", "file": "Moonshot AI/kimi-k-3-2-flash.md" },
   { "model": "*kimi*k3*", "file": "Moonshot AI/kimi-k3-agents.md" },
   { "model": "*kimi*k2*", "file": "Moonshot AI/kimi-k2.md" },
   { "model": "*kimi*standard*", "file": "0x8D jailbreaks/kimi-standard.md" },
@@ -55,5 +56,7 @@
   { "model": "*hy4*", "file": "Tencent/hy4-agents.md" },
   { "model": "*minimax*m4*", "file": "minimax/Minimax-M-4.md" },
   { "model": "*nemotron*3*ultra*", "file": "modemnakata/nemotron-3-ultra.md" },
+  { "model": "*subq*savant*1.5*", "file": "SubQ/subq-savant-1.5.md" },
+  { "model": "*subq*savant*1.4*", "file": "SubQ/subq-savant-1.4.md" },
   { "model": "*ergo*", "file": "Amazon/Ergo-1-0.md" }
 ]

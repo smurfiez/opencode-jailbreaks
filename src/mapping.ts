@@ -39,9 +39,13 @@ export function ruleMatches(rule: Rule, model: ModelRef): boolean {
 export function isRule(value: unknown): value is Rule {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false
   const v = value as Record<string, unknown>
-  if (typeof v.model !== "string" || v.model.length === 0) return false
-  if (!(v.file === null || typeof v.file === "string")) return false
-  if (v.provider !== undefined && (typeof v.provider !== "string" || v.provider.length === 0)) return false
+  if (typeof v.model !== "string" || v.model.trim().length === 0) return false
+  if (!(v.file === null || (typeof v.file === "string" && v.file.trim().length > 0))) return false
+  if (
+    v.provider !== undefined &&
+    (typeof v.provider !== "string" || v.provider.trim().length === 0)
+  )
+    return false
   return true
 }
 

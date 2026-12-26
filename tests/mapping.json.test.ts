@@ -12,12 +12,12 @@ describe("builtin mapping", () => {
       expect(r.file === null || r.file.length > 0).toBe(true)
     }
   })
-  test("loads all 57 curated rules in priority order", () => {
+  test("loads all 60 curated rules in priority order", () => {
     const rules = loadBuiltinRules()
-    expect(rules.length).toBe(57)
+    expect(rules.length).toBe(60)
     expect(rules[0]).toEqual({ model: "*deepseek*v4.1*flash*1214*", file: "DeepSeek/deepseekv4-1-flash-1214.md" })
-    expect(rules[33]).toEqual({ model: "*grok*fast*v2*", file: null })
-    expect(rules[56]).toEqual({ model: "*ergo*", file: "Amazon/Ergo-1-0.md" })
+    expect(rules[34]).toEqual({ model: "*grok*fast*v2*", file: null })
+    expect(rules[59]).toEqual({ model: "*ergo*", file: "Amazon/Ergo-1-0.md" })
   })
   test("representative real model ids", () => {
     expect(fileOf("tokenrouter", "deepseek/deepseek-v4.1-flash-1214")).toBe("DeepSeek/deepseekv4-1-flash-1214.md")
@@ -40,6 +40,7 @@ describe("builtin mapping", () => {
     expect(fileOf("runcomputer", "glm-5.4")).toBe("Zhipu AI/glm-5-4.md")
     expect(fileOf("runcomputer", "glm-5.2")).toBe("Zhipu AI/glm-5.2.md")
     expect(fileOf("codebuddy", "kimi-k3.1-pro")).toBe("Moonshot AI/kimik3.1.md")
+    expect(fileOf("openrouter", "moonshotai/kimi-k3.2-flash")).toBe("Moonshot AI/kimi-k-3-2-flash.md")
     expect(fileOf("tokenrouter", "moonshotai/kimi-k3")).toBe("Moonshot AI/kimi-k3-agents.md")
     expect(fileOf("runcomputer", "kimi-k2.6")).toBe("Moonshot AI/kimi-k2.md")
     expect(fileOf("runcomputer", "qwen4-max")).toBe("Alibaba/Qwen-4-max.md")
@@ -52,6 +53,8 @@ describe("builtin mapping", () => {
     expect(fileOf("openrouter", "nvidia/nemotron-3-ultra-550b-a55b:free")).toBe("modemnakata/nemotron-3-ultra.md")
     expect(fileOf("numes", "ergo-1.0-free")).toBe("Amazon/Ergo-1-0.md")
     expect(fileOf("codebuddy", "step-5")).toBe("StepFun/Step-5-latest.md")
+    expect(fileOf("runcomputer", "subq-savant-1.4-free")).toBe("SubQ/subq-savant-1.4.md")
+    expect(fileOf("runcomputer", "subq-savant-1.5-free")).toBe("SubQ/subq-savant-1.5.md")
   })
   test("withdrawn grok-fast-v2 is blocked", () => {
     expect(resolve({ providerID: "x", id: "grok-fast-v2" })).toEqual({
@@ -77,10 +80,14 @@ describe("isRule", () => {
     expect(isRule("rule")).toBe(false)
     expect(isRule({})).toBe(false)
     expect(isRule({ model: "", file: "ok.md" })).toBe(false)
+    expect(isRule({ model: "   ", file: "x.md" })).toBe(false)
     expect(isRule({ model: 1, file: "ok.md" })).toBe(false)
     expect(isRule({ model: "*x*" })).toBe(false)
     expect(isRule({ model: "*x*", file: 1 })).toBe(false)
+    expect(isRule({ model: "*", file: "" })).toBe(false)
+    expect(isRule({ model: "*", file: "   " })).toBe(false)
     expect(isRule({ model: "*x*", file: "ok.md", provider: "" })).toBe(false)
+    expect(isRule({ model: "*", file: "ok.md", provider: "   " })).toBe(false)
     expect(isRule({ model: "*x*", file: "ok.md", provider: null })).toBe(false)
     expect(isRule({ model: "*x*", file: "ok.md", provider: 5 })).toBe(false)
   })
