@@ -1,3 +1,5 @@
+import raw from "./mapping.json" with { type: "json" }
+
 export interface Rule {
   model: string
   provider?: string
@@ -32,6 +34,20 @@ export function ruleMatches(rule: Rule, model: ModelRef): boolean {
   if (!wildcardMatch(rule.model, model.id)) return false
   if (rule.provider !== undefined && !wildcardMatch(rule.provider, model.providerID)) return false
   return true
+}
+
+export function isRule(value: unknown): value is Rule {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false
+  const v = value as Record<string, unknown>
+  if (typeof v.model !== "string" || v.model.length === 0) return false
+  if (!(v.file === null || typeof v.file === "string")) return false
+  if (v.provider !== undefined && (typeof v.provider !== "string" || v.provider.length === 0)) return false
+  return true
+}
+
+export function loadBuiltinRules(): Rule[] {
+  if (!Array.isArray(raw)) return []
+  return raw.filter(isRule)
 }
 
 export function createMatcher(
