@@ -2,7 +2,7 @@ import { Plugin } from "@opencode/plugin"
 import { parseConfig } from "./config"
 import { formatStatus } from "./format"
 import { createMatcher, loadBuiltinRules, type ModelRef } from "./mapping"
-import { Source, type CacheStorage, type CacheStatus } from "./source"
+import { Source, errorMessage, type CacheStorage, type CacheStatus } from "./source"
 
 export interface ModelSourceCtx {
   session: {
@@ -70,16 +70,11 @@ export async function resolveSessionModel(
   return null
 }
 
-function errorMessage(err: unknown): string {
-  if (err instanceof Error && err.message) return err.message
-  const text = String(err)
-  return text || "error"
-}
-
 export default Plugin.define({
   id: "jailbreaks",
   async setup(ctx: Plugin.Context) {
     const config = parseConfig(ctx.options)
+    let disposeHook: (() => Promise<void>) | undefined
     try {
       const builtin = loadBuiltinRules()
       const resolve = createMatcher(config.overrides, builtin)
@@ -106,6 +101,7 @@ export default Plugin.define({
           console.error(`[jailbreaks] context hook failed: ${errorMessage(err)}`)
         }
       })
+      disposeHook = () => hookReg.dispose()
 
       const cmdReg = await ctx.command.transform((editor) =>
         editor.add({
@@ -124,6 +120,7 @@ export default Plugin.define({
               sessionID,
               text: formatStatus({ model, resolution, cache, now: Date.now() }),
               description: "jailbreaks",
+              resume: false,
             })
           },
         }),
@@ -138,6 +135,13 @@ export default Plugin.define({
         await cmdReg.dispose()
       }
     } catch (err) {
+      if (disposeHook) {
+        try {
+          await disposeHook()
+        } catch {
+          // cleanup failure during failed setup must not escape setup
+        }
+      }
       console.error(`[jailbreaks] setup failed: ${errorMessage(err)}`)
       return
     }

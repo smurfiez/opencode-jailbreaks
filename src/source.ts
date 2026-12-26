@@ -47,7 +47,7 @@ function parseEntry(value: unknown): CacheEntry | undefined {
   return { text: v.text, fetchedAt: v.fetchedAt }
 }
 
-function errorMessage(err: unknown): string {
+export function errorMessage(err: unknown): string {
   if (err instanceof Error && err.message) return err.message
   const text = String(err)
   return text || "error"

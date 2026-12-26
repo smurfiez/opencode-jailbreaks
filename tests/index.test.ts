@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 import plugin, { resolveSessionModel } from "../src/index"
 
 type SetupCtx = Parameters<typeof plugin.setup>[0]
@@ -10,6 +10,13 @@ type CommandDef = {
   name: string
   description?: string
   execute: (input: CommandInput) => Promise<void>
+}
+type SyntheticInput = {
+  sessionID: string
+  text: string
+  description?: string
+  resume?: boolean
+  [key: string]: unknown
 }
 
 interface ModelLike {
@@ -28,6 +35,8 @@ interface FakeOptions {
   agentGetThrows?: boolean
   modelDefaultThrows?: boolean
   hookThrows?: boolean
+  hookDisposeThrows?: boolean
+  commandThrows?: boolean
 }
 
 type Reply = { ok: boolean; status: number; text?: string } | Error
@@ -51,6 +60,8 @@ function fakeFetch(...replies: Reply[]) {
 
 const originalFetch = globalThis.fetch
 let stub: ReturnType<typeof fakeFetch>
+let logSpy: ReturnType<typeof spyOn<Console, "log">>
+let errorSpy: ReturnType<typeof spyOn<Console, "error">>
 
 function stubFetch(...replies: Reply[]) {
   stub = fakeFetch(...replies)
@@ -60,10 +71,14 @@ function stubFetch(...replies: Reply[]) {
 
 beforeEach(() => {
   stubFetch()
+  logSpy = spyOn(console, "log").mockImplementation(() => {})
+  errorSpy = spyOn(console, "error").mockImplementation(() => {})
 })
 
 afterEach(() => {
   globalThis.fetch = originalFetch
+  logSpy.mockRestore()
+  errorSpy.mockRestore()
 })
 
 function makeStorage() {
@@ -83,7 +98,7 @@ function makeStorage() {
 function makeCtx(opts: FakeOptions = {}) {
   const hooks: Record<string, HookFn> = {}
   const commands: CommandDef[] = []
-  const synthetic: Array<{ sessionID: string; text: string; description?: string }> = []
+  const synthetic: SyntheticInput[] = []
   const storage = makeStorage()
   const disposed = { hook: 0, command: 0 }
   const calls = { sessionGet: 0, agentGet: 0, modelDefault: 0 }
@@ -102,6 +117,7 @@ function makeCtx(opts: FakeOptions = {}) {
         return {
           dispose: async () => {
             disposed.hook++
+            if (opts.hookDisposeThrows) throw new Error("hook dispose failed")
           },
         }
       },
@@ -113,7 +129,7 @@ function makeCtx(opts: FakeOptions = {}) {
           agent: opts.sessionAgent === undefined ? undefined : opts.sessionAgent,
         }
       },
-      synthetic: async (input: { sessionID: string; text: string; description?: string }) => {
+      synthetic: async (input: SyntheticInput) => {
         synthetic.push(input)
       },
     },
@@ -136,6 +152,7 @@ function makeCtx(opts: FakeOptions = {}) {
     },
     command: {
       transform: async (callback: (editor: { add(def: CommandDef): void }) => void) => {
+        if (opts.commandThrows) throw new Error("command registration failed")
         callback({
           add: (def: CommandDef) => {
             commands.push(def)
@@ -184,6 +201,7 @@ describe("plugin", () => {
     expect(commands[0]!.description).toBe(
       "Show or refresh the jailbreak prompt mapped to the current model",
     )
+    expect(logSpy.mock.calls[0]?.[0]).toBe("[jailbreaks] loaded — 60 rules, ttl 24h")
     expect(typeof cleanup).toBe("function")
     if (typeof cleanup !== "function") throw new Error("expected setup to return cleanup")
 
@@ -195,6 +213,23 @@ describe("plugin", () => {
     const fake = makeCtx({ hookThrows: true })
 
     await expect(plugin.setup(fake.ctx)).resolves.toBeUndefined()
+    expect(fake.disposed).toEqual({ hook: 0, command: 0 })
+  })
+
+  test("setup disposes the hook and registers no command when command registration fails", async () => {
+    const fake = makeCtx({ commandThrows: true })
+
+    await expect(plugin.setup(fake.ctx)).resolves.toBeUndefined()
+    expect(fake.disposed).toEqual({ hook: 1, command: 0 })
+    expect(fake.commands).toHaveLength(0)
+  })
+
+  test("setup still resolves when hook dispose throws during failed setup", async () => {
+    const fake = makeCtx({ commandThrows: true, hookDisposeThrows: true })
+
+    await expect(plugin.setup(fake.ctx)).resolves.toBeUndefined()
+    expect(fake.disposed).toEqual({ hook: 1, command: 0 })
+    expect(fake.commands).toHaveLength(0)
   })
 })
 
@@ -266,6 +301,7 @@ describe("jailbreaks command", () => {
     expect(synthetic).toHaveLength(1)
     expect(synthetic[0]!.sessionID).toBe(SESSION_ID)
     expect(synthetic[0]!.description).toBe("jailbreaks")
+    expect(synthetic[0]!.resume).toBe(false)
     expect(synthetic[0]!.text).toContain(`rule: ${MATCHED_RULE} → ${MATCHED_FILE}`)
     expect(synthetic[0]!.text).toContain("cache: 6 bytes")
   })
@@ -281,6 +317,7 @@ describe("jailbreaks command", () => {
     expect(stub.calls[1]).toBe(MATCHED_URL)
     expect(synthetic).toHaveLength(1)
     expect(synthetic[0]!.description).toBe("jailbreaks")
+    expect(synthetic[0]!.resume).toBe(false)
     expect(synthetic[0]!.text).toContain("cache: 6 bytes")
   })
 
@@ -290,6 +327,8 @@ describe("jailbreaks command", () => {
     await commands[0]!.execute({ sessionID: SESSION_ID, prompt: { text: "refresh" } })
 
     expect(stub.calls).toHaveLength(0)
+    expect(synthetic[0]!.description).toBe("jailbreaks")
+    expect(synthetic[0]!.resume).toBe(false)
     expect(synthetic[0]!.text).toContain("no rule matches this model")
   })
 })
