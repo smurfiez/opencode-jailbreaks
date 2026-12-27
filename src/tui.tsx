@@ -1,4 +1,5 @@
 import { Plugin, usePlugin } from "@opencode/plugin/tui"
+import { createMemo, Show } from "solid-js"
 import { parseConfig } from "./config"
 import { createMatcher, loadBuiltinRules } from "./mapping"
 import { Jailbreaks } from "./rpc"
@@ -56,9 +57,12 @@ export default Plugin.define({
     }))
     function Badge() {
       const pluginContext = usePlugin()
-      const label = badgeLabel(pluginContext.ui.model.current(), resolve)
-      if (!label) return null
-      return <text fg={pluginContext.theme.text.weak}>{label}</text>
+      const label = createMemo(() => badgeLabel(pluginContext.ui.model.current(), resolve))
+      return (
+        <Show when={label()}>
+          {(l) => <text fg={pluginContext.theme.text.weak}>{l()}</text>}
+        </Show>
+      )
     }
     const unregister = context.ui.slot({ append: "prompt.footer.status", render: () => <Badge /> })
     return () => unregister()
