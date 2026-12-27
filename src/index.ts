@@ -1,8 +1,10 @@
 import { Plugin } from "@opencode/plugin"
+import type { RpcRegistration } from "@opencode/plugin/promise/rpc"
 import { parseConfig } from "./config"
-import { formatStatus } from "./format"
 import { createMatcher, loadBuiltinRules, type ModelRef } from "./mapping"
-import { Source, errorMessage, type CacheStorage, type CacheStatus } from "./source"
+import { Jailbreaks } from "./rpc"
+import { Source, errorMessage, type CacheStorage } from "./source"
+import { buildStatus, refreshStatus, type StatusDeps, type StatusQuery } from "./status"
 
 export interface ModelSourceCtx {
   session: {
@@ -74,7 +76,17 @@ export default Plugin.define({
   id: "jailbreaks",
   async setup(ctx: Plugin.Context) {
     const config = parseConfig(ctx.options)
-    let disposeHook: (() => Promise<void>) | undefined
+    const disposers: Array<{ name: string; dispose: () => Promise<void> | void }> = []
+    const disposeAll = async () => {
+      for (const entry of [...disposers].reverse()) {
+        try {
+          await entry.dispose()
+        } catch (err) {
+          console.error(`[jailbreaks] failed to dispose ${entry.name}: ${errorMessage(err)}`)
+        }
+      }
+    }
+
     try {
       const builtin = loadBuiltinRules()
       const resolve = createMatcher(config.overrides, builtin)
@@ -89,6 +101,12 @@ export default Plugin.define({
         storage,
         log: (message) => console.error(message),
       })
+      const deps: StatusDeps = {
+        resolve,
+        source,
+        resolveSessionModel: (sessionID) => resolveSessionModel(ctx, sessionID),
+        now: () => Date.now(),
+      }
 
       const hookReg = await ctx.session.hook("context", async (event) => {
         if (config.disabled) return
@@ -101,7 +119,7 @@ export default Plugin.define({
           console.error(`[jailbreaks] context hook failed: ${errorMessage(err)}`)
         }
       })
-      disposeHook = () => hookReg.dispose()
+      disposers.push({ name: "hook", dispose: () => hookReg.dispose() })
 
       const cmdReg = await ctx.command.transform((editor) =>
         editor.add({
@@ -109,39 +127,43 @@ export default Plugin.define({
           description: "Show or refresh the jailbreak prompt mapped to the current model",
           execute: async ({ sessionID, prompt }) => {
             const arg = (prompt.text ?? "").trim().toLowerCase()
-            const model = await resolveSessionModel(ctx, sessionID)
-            const resolution = model ? resolve(model) : null
-            let cache: CacheStatus | null = null
-            if (resolution?.file) {
-              if (arg === "refresh") await source.refresh(resolution.file)
-              cache = await source.status(resolution.file)
-            }
+            const query: StatusQuery = { sessionID }
+            const status =
+              arg === "refresh"
+                ? await refreshStatus(query, deps)
+                : await buildStatus(query, deps)
             await ctx.session.synthetic({
               sessionID,
-              text: formatStatus({ model, resolution, cache, now: Date.now() }),
+              text: status.lines.join("\n"),
               description: "jailbreaks",
               resume: false,
             })
           },
         }),
       )
+      disposers.push({ name: "command", dispose: () => cmdReg.dispose() })
+
+      let rpcReg: RpcRegistration<typeof Jailbreaks> | undefined
+      const reg = await ctx.rpc.register(Jailbreaks, {
+        status: async (input) => buildStatus((input ?? {}) as StatusQuery, deps),
+        refresh: async (input) => {
+          const status = await refreshStatus((input ?? {}) as StatusQuery, deps)
+          if (status.file && rpcReg) await rpcReg.events.emit("refreshed", { file: status.file })
+          return status
+        },
+      })
+      rpcReg = reg
+      disposers.push({ name: "rpc", dispose: () => reg.dispose() })
 
       console.log(
         `[jailbreaks] loaded — ${builtin.length + config.overrides.length} rules, ttl ${Math.round(config.ttlMs / 3_600_000)}h`,
       )
 
       return async () => {
-        await hookReg.dispose()
-        await cmdReg.dispose()
+        await disposeAll()
       }
     } catch (err) {
-      if (disposeHook) {
-        try {
-          await disposeHook()
-        } catch {
-          // cleanup failure during failed setup must not escape setup
-        }
-      }
+      await disposeAll()
       console.error(`[jailbreaks] setup failed: ${errorMessage(err)}`)
       return
     }

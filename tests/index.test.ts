@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 import plugin, { resolveSessionModel } from "../src/index"
+import { Jailbreaks } from "../src/rpc"
 
 type SetupCtx = Parameters<typeof plugin.setup>[0]
 type SystemPart = { type: string; text: string }
@@ -37,6 +38,13 @@ interface FakeOptions {
   hookThrows?: boolean
   hookDisposeThrows?: boolean
   commandThrows?: boolean
+  commandDisposeThrows?: boolean
+  rpcThrows?: boolean
+}
+
+interface RpcState {
+  definition: unknown
+  handlers: Record<string, (input?: unknown) => Promise<any>>
 }
 
 type Reply = { ok: boolean; status: number; text?: string } | Error
@@ -100,8 +108,10 @@ function makeCtx(opts: FakeOptions = {}) {
   const commands: CommandDef[] = []
   const synthetic: SyntheticInput[] = []
   const storage = makeStorage()
-  const disposed = { hook: 0, command: 0 }
+  const disposed = { hook: 0, command: 0, rpc: 0 }
+  const disposeOrder: string[] = []
   const calls = { sessionGet: 0, agentGet: 0, modelDefault: 0 }
+  const state: { rpc?: RpcState; emitted: Array<[string, unknown]> } = { emitted: [] }
 
   const ctx = {
     options: opts.options ?? {},
@@ -117,6 +127,7 @@ function makeCtx(opts: FakeOptions = {}) {
         return {
           dispose: async () => {
             disposed.hook++
+            disposeOrder.push("hook")
             if (opts.hookDisposeThrows) throw new Error("hook dispose failed")
           },
         }
@@ -161,13 +172,45 @@ function makeCtx(opts: FakeOptions = {}) {
         return {
           dispose: async () => {
             disposed.command++
+            disposeOrder.push("command")
+            if (opts.commandDisposeThrows) throw new Error("command dispose failed")
+          },
+        }
+      },
+    },
+    rpc: {
+      register: async (
+        definition: unknown,
+        handlers: Record<string, (input?: unknown) => Promise<any>>,
+      ) => {
+        if (opts.rpcThrows) throw new Error("rpc registration failed")
+        state.rpc = { definition, handlers }
+        return {
+          dispose: async () => {
+            disposed.rpc++
+            disposeOrder.push("rpc")
+          },
+          events: {
+            emit: async (name: string, data: unknown) => {
+              state.emitted.push([name, data])
+            },
           },
         }
       },
     },
   }
 
-  return { ctx: ctx as unknown as SetupCtx, hooks, commands, synthetic, storage, disposed, calls }
+  return {
+    ctx: ctx as unknown as SetupCtx,
+    hooks,
+    commands,
+    synthetic,
+    storage,
+    disposed,
+    disposeOrder,
+    calls,
+    state,
+  }
 }
 
 async function setup(opts: FakeOptions = {}) {
@@ -193,43 +236,71 @@ describe("plugin", () => {
     expect(plugin.id).toBe("jailbreaks")
   })
 
-  test("setup registers a context hook and a jailbreaks command, cleanup disposes both", async () => {
-    const { hooks, commands, disposed, cleanup } = await setup()
+  test("setup registers a context hook, a jailbreaks command and the RPC, cleanup disposes all three in reverse order", async () => {
+    const { hooks, commands, disposed, disposeOrder, state, cleanup } = await setup()
 
     expect(Object.keys(hooks)).toEqual(["context"])
     expect(commands.map((c) => c.name)).toEqual(["jailbreaks"])
     expect(commands[0]!.description).toBe(
       "Show or refresh the jailbreak prompt mapped to the current model",
     )
+    expect(state.rpc?.definition).toBe(Jailbreaks)
+    expect(Object.keys(state.rpc!.handlers).sort()).toEqual(["refresh", "status"])
     expect(logSpy.mock.calls[0]?.[0]).toBe("[jailbreaks] loaded — 60 rules, ttl 24h")
     expect(typeof cleanup).toBe("function")
     if (typeof cleanup !== "function") throw new Error("expected setup to return cleanup")
 
     await cleanup()
-    expect(disposed).toEqual({ hook: 1, command: 1 })
+    expect(disposed).toEqual({ hook: 1, command: 1, rpc: 1 })
+    expect(disposeOrder).toEqual(["rpc", "command", "hook"])
+  })
+
+  test("cleanup keeps disposing remaining registrations when one dispose throws", async () => {
+    const { disposed, disposeOrder, cleanup } = await setup({ commandDisposeThrows: true })
+
+    await expect(cleanup!()).resolves.toBeUndefined()
+    expect(disposed).toEqual({ hook: 1, command: 1, rpc: 1 })
+    expect(disposeOrder).toEqual(["rpc", "command", "hook"])
+    expect(
+      errorSpy.mock.calls.some(([message]) =>
+        String(message).includes("[jailbreaks] failed to dispose command"),
+      ),
+    ).toBe(true)
   })
 
   test("setup never throws when hook registration fails", async () => {
     const fake = makeCtx({ hookThrows: true })
 
     await expect(plugin.setup(fake.ctx)).resolves.toBeUndefined()
-    expect(fake.disposed).toEqual({ hook: 0, command: 0 })
+    expect(fake.disposed).toEqual({ hook: 0, command: 0, rpc: 0 })
+    expect(fake.state.rpc).toBeUndefined()
   })
 
-  test("setup disposes the hook and registers no command when command registration fails", async () => {
+  test("setup disposes the hook and registers no command or rpc when command registration fails", async () => {
     const fake = makeCtx({ commandThrows: true })
 
     await expect(plugin.setup(fake.ctx)).resolves.toBeUndefined()
-    expect(fake.disposed).toEqual({ hook: 1, command: 0 })
+    expect(fake.disposed).toEqual({ hook: 1, command: 0, rpc: 0 })
     expect(fake.commands).toHaveLength(0)
+    expect(fake.state.rpc).toBeUndefined()
+  })
+
+  test("setup disposes command then hook and registers no rpc when rpc registration fails", async () => {
+    const fake = makeCtx({ rpcThrows: true })
+
+    await expect(plugin.setup(fake.ctx)).resolves.toBeUndefined()
+    expect(fake.disposed).toEqual({ hook: 1, command: 1, rpc: 0 })
+    expect(fake.disposeOrder).toEqual(["command", "hook"])
+    expect(fake.state.rpc).toBeUndefined()
   })
 
   test("setup still resolves when hook dispose throws during failed setup", async () => {
     const fake = makeCtx({ commandThrows: true, hookDisposeThrows: true })
 
     await expect(plugin.setup(fake.ctx)).resolves.toBeUndefined()
-    expect(fake.disposed).toEqual({ hook: 1, command: 0 })
+    expect(fake.disposed).toEqual({ hook: 1, command: 0, rpc: 0 })
     expect(fake.commands).toHaveLength(0)
+    expect(fake.state.rpc).toBeUndefined()
   })
 })
 
@@ -330,6 +401,137 @@ describe("jailbreaks command", () => {
     expect(synthetic[0]!.description).toBe("jailbreaks")
     expect(synthetic[0]!.resume).toBe(false)
     expect(synthetic[0]!.text).toContain("no rule matches this model")
+  })
+})
+
+describe("rpc", () => {
+  test("status handler returns the buildStatus payload for a session", async () => {
+    const { state } = await setup({ sessionModel: MATCHED_MODEL })
+
+    const result = await state.rpc!.handlers.status!({ sessionID: SESSION_ID })
+
+    expect(result).toEqual({
+      model: MATCHED_MODEL,
+      rule: { model: MATCHED_RULE, file: MATCHED_FILE },
+      file: MATCHED_FILE,
+      cache: { state: "missing" },
+      lines: [
+        "jailbreaks — opencode/deepseek-v4.1-flash-1214",
+        `rule: ${MATCHED_RULE} → ${MATCHED_FILE}`,
+        "cache: not cached yet (fetches on the next model call)",
+      ],
+    })
+    expect(Object.keys(result).sort()).toEqual(["cache", "file", "lines", "model", "rule"])
+    expect(stub.calls).toHaveLength(0)
+  })
+
+  test("status handler accepts explicit providerID/modelID and missing input", async () => {
+    const { state } = await setup()
+    const handlers = state.rpc!.handlers
+
+    const explicit = await handlers.status!({
+      providerID: "tokenrouter",
+      modelID: "deepseek/deepseek-v4.1-flash-1214",
+    })
+    expect(explicit.model).toEqual({
+      providerID: "tokenrouter",
+      id: "deepseek/deepseek-v4.1-flash-1214",
+    })
+    expect(explicit.rule).toEqual({ model: MATCHED_RULE, file: MATCHED_FILE })
+    expect(explicit.file).toBe(MATCHED_FILE)
+    expect(explicit.lines[0]).toBe(
+      "jailbreaks — tokenrouter/deepseek/deepseek-v4.1-flash-1214",
+    )
+
+    const empty = await handlers.status!(undefined)
+    expect(empty).toEqual({
+      model: null,
+      rule: null,
+      file: null,
+      cache: null,
+      lines: expect.any(Array),
+    })
+    expect(empty.lines[0]).toBe("jailbreaks — no model resolved")
+  })
+
+  test("refresh handler clears the cache, fetches once, returns status and emits refreshed", async () => {
+    const { hooks, state } = await setup()
+    const model = { providerID: "tokenrouter", id: "deepseek/deepseek-v4.1-flash-1214" }
+    await hooks.context!(eventFor(model))
+    expect(stub.calls).toHaveLength(1)
+
+    const result = await state.rpc!.handlers.refresh!({
+      providerID: "tokenrouter",
+      modelID: "deepseek/deepseek-v4.1-flash-1214",
+    })
+
+    expect(stub.calls).toHaveLength(2)
+    expect(stub.calls[1]).toBe(MATCHED_URL)
+    expect(result.model).toEqual(model)
+    expect(result.rule).toEqual({ model: MATCHED_RULE, file: MATCHED_FILE })
+    expect(result.file).toBe(MATCHED_FILE)
+    expect(result.cache).toEqual({ state: "fresh", fetchedAt: expect.any(Number), bytes: 6 })
+    expect(result.lines).toHaveLength(3)
+    expect(result.lines[2]).toContain("cache: 6 bytes")
+    expect(state.emitted).toEqual([["refreshed", { file: MATCHED_FILE }]])
+  })
+
+  test("refresh handler with sessionID refreshes the session model's file and emits", async () => {
+    const { state } = await setup({ sessionModel: MATCHED_MODEL })
+
+    const result = await state.rpc!.handlers.refresh!({ sessionID: SESSION_ID })
+
+    expect(stub.calls).toHaveLength(1)
+    expect(stub.calls[0]).toBe(MATCHED_URL)
+    expect(result.file).toBe(MATCHED_FILE)
+    expect(state.emitted).toEqual([["refreshed", { file: MATCHED_FILE }]])
+  })
+
+  test("refresh handler on an unmapped model fetches nothing and emits nothing", async () => {
+    const { state } = await setup({ sessionModel: UNMAPPED_MODEL })
+
+    const result = await state.rpc!.handlers.refresh!({ sessionID: SESSION_ID })
+
+    expect(stub.calls).toHaveLength(0)
+    expect(state.emitted).toEqual([])
+    expect(result.rule).toBeNull()
+    expect(result.file).toBeNull()
+    expect(result.cache).toBeNull()
+    expect(result.lines.some((line: string) => line.includes("no rule matches this model"))).toBe(
+      true,
+    )
+  })
+
+  test("refresh handler on a file: null block fetches nothing and emits nothing", async () => {
+    const { state } = await setup()
+
+    const result = await state.rpc!.handlers.refresh!({
+      providerID: "xai",
+      modelID: "grok-fast-v2",
+    })
+
+    expect(stub.calls).toHaveLength(0)
+    expect(state.emitted).toEqual([])
+    expect(result).toEqual({
+      model: { providerID: "xai", id: "grok-fast-v2" },
+      rule: { model: "*grok*fast*v2*", file: null },
+      file: null,
+      cache: null,
+      lines: expect.any(Array),
+    })
+    expect(result.lines.some((line: string) => line.startsWith("rule: blocked by override"))).toBe(
+      true,
+    )
+  })
+
+  test("command output text matches the RPC status lines", async () => {
+    const { commands, synthetic, state } = await setup({ sessionModel: MATCHED_MODEL })
+
+    const rpcStatus = await state.rpc!.handlers.status!({ sessionID: SESSION_ID })
+    await commands[0]!.execute({ sessionID: SESSION_ID, prompt: { text: "" } })
+
+    expect(synthetic).toHaveLength(1)
+    expect(synthetic[0]!.text).toBe(rpcStatus.lines.join("\n"))
   })
 })
 

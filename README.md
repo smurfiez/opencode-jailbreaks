@@ -89,6 +89,10 @@ If no rule matches, it prints `rule: no rule matches this model` and `add an ent
 
 Clears the cached copy (memory and storage) for the matched file and its failure cooldown, fetches it now, and prints the updated status. If the model has no matched file, no request is made.
 
+### RPC
+
+Other plugins and clients can call the plugin over RPC: import `Jailbreaks` from `opencode-jailbreaks/rpc` and use `client.rpc(Jailbreaks)`. Methods `status` and `refresh` accept `{ sessionID? }` or `{ providerID?, modelID? }` and return the status object (`model`, `rule`, `file`, `cache`, `lines` — the same text `/jailbreaks` prints). `refresh` clears the cached copy, refetches, and emits the `refreshed` event with `{ file }` when a file matched.
+
 ## Built-in mapping policy
 
 `src/mapping.json` ships 60 built-in rules, derived from the upstream README collection tables and file tree. One rule per model or version named there, keyed on the model ID alone:

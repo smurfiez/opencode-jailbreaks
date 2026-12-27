@@ -1,10 +1,10 @@
 {
   "name": "opencode-jailbreaks",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "OpenCode plugin: injects the prompt matching the selected model from togg53192-cmd/jailbreaks into the active agent's system prompt",
   "type": "module",
   "license": "MIT",
-  "exports": { ".": "./src/index.ts" },
+  "exports": { ".": "./src/index.ts", "./rpc": "./src/rpc.ts" },
   "files": ["src", "README.md", "LICENSE"],
   "scripts": {
     "test": "bun test",
