@@ -112,6 +112,24 @@ The package also ships a Desktop GUI part (`opencode-jailbreaks/gui-experimental
 
 The `/jailbreaks` and `/jailbreaks refresh` slash commands remain the server plugin's commands, not Desktop commands.
 
+## Antigravity (App + IDE)
+
+The package also ships a CLI that writes the matched prompt into Antigravity's rules folder, since Antigravity has no plugin API:
+
+```
+opencode-jailbreaks antigravity <model> [--workspace [dir]] [--dry-run]
+```
+
+With the package linked or installed globally (`bin` `opencode-jailbreaks`), run `opencode-jailbreaks antigravity <model>`. From a checkout, use `bun run antigravity -- <model>`.
+
+- **Model ids.** Pass an Antigravity model id such as `antigravity-gemini-4-argon-high`, `antigravity-claude-opus-4-6-thinking`, or `antigravity-gemini-3.1-pro` (any id the built-in mapping resolves works; the id is matched as given). For example, `antigravity-gemini-4-argon-high` resolves `Google/Gemini-4-Argon.md`.
+- **Targets.** By default the prompt is written verbatim to `~/.gemini/config/rules/opencode-jailbreaks.md`, the global rules file read by Antigravity App and IDE. With `--workspace [dir]` it is written to `<dir>/.agents/rules/opencode-jailbreaks.md`, where `dir` defaults to the current directory.
+- **`--dry-run`.** Resolves and fetches the matched prompt, prints the target path, source file, and UTF-8 byte count without writing anything.
+- **Re-run on model switch.** Antigravity picks the rule up from `~/.gemini/config/rules/`; when you switch Antigravity models, re-run the command with the new model id to replace the file.
+- **Exit codes and output.** Prints `source:`, `target:` (or `dry run: would write`), and `bytes:` lines. Exits `0` on write or dry run, and `1` on no match, fetch failure, write error, or bad arguments. The CLI fetches directly and keeps no cache.
+
+The `/jailbreaks` and `/jailbreaks refresh` slash commands remain the server plugin's commands, not Antigravity commands.
+
 ## Built-in mapping policy
 
 `src/mapping.json` ships 60 built-in rules, derived from the upstream README collection tables and file tree. One rule per model or version named there, keyed on the model ID alone:

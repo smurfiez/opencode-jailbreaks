@@ -4,6 +4,7 @@
   "description": "OpenCode plugin: injects the prompt matching the selected model from togg53192-cmd/jailbreaks into the active agent's system prompt",
   "type": "module",
   "license": "MIT",
+  "bin": { "opencode-jailbreaks": "./src/cli.ts" },
   "exports": {
     ".": "./src/index.ts",
     "./rpc": "./src/rpc.ts",
@@ -15,7 +16,8 @@
     "test": "bun test",
     "typecheck": "tsc --noEmit",
     "typecheck:gui": "tsc --noEmit -p gui/tsconfig.json",
-    "validate": "bun run scripts/validate-mapping.ts"
+    "validate": "bun run scripts/validate-mapping.ts",
+    "antigravity": "bun run src/cli.ts antigravity"
   },
   "dependencies": {
     "@opencode/plugin": "^2.6.7"
