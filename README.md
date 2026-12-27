@@ -171,9 +171,9 @@ The validator is a dev-only script that queries `api.github.com` for the upstrea
 
 ## Roadmap
 
-- **Phase 1 (this):** core server plugin — `context` hook injection, built-in mapping, fetch/cache, `/jailbreaks`.
-- **Phase 2:** TUI command/status badge and Desktop GUI panel, backed by a plugin RPC contract.
-- **Phase 3:** Antigravity rules sync CLI.
+- **Phase 1:** core server plugin — `context` hook injection, built-in mapping, fetch/cache, `/jailbreaks`. Shipped.
+- **Phase 2:** TUI palette commands + footer badge, Desktop GUI panel, backed by the `jailbreaks` RPC contract. Shipped.
+- **Phase 3:** Antigravity rules sync CLI. Shipped.
 
 ## License
 

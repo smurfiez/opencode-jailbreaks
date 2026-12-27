@@ -3,6 +3,9 @@
 Date: 2026-12-26
 Status: approved in brainstorm (core + TUI/GUI + Antigravity CLI; built in three phases)
 
+Build state: Phase 1, Phase 2 and Phase 3 are all built (as-built amendments are noted
+inline under Phase 2 and Phase 3).
+
 Build order (chosen by the user):
 
 1. **Core server plugin** — hook, mapping, source/cache, `/jailbreaks` command, repo, public
@@ -230,35 +233,44 @@ Rpc.define({
 })
 ```
 
-`JailbreaksStatus` = `{ model: { providerID, id } | null, rule: { model, provider?, file: string | null } | null,
-file: string | null, cache: { state: "fresh" | "stale" | "missing" | "error", fetchedAt?: number, bytes?: number,
-error?: string } | null }`.
+As built: the input schema is `{ sessionID?: string; providerID?: string; modelID?: string }` and
+the event payload is `{ file: string }`. `JailbreaksStatus` = `{ model: { providerID, id } | null,
+rule: { model, file: string | null } | null, file: string | null, cache: { state: "fresh" | "stale" |
+"missing" | "error", fetchedAt?: number, bytes?: number, error?: string } | null, lines: string[] }`
+— `rule` has no `provider` field and `lines` carries the `formatStatus` text split on newlines so
+every surface shows the same words as `/jailbreaks`.
 
-Server side: `ctx.rpc.register(Jailbreaks, { status, refresh })`, reusing the same model resolution
+Server side: `ctx.rpc.register(Jailbreaks, { status, refresh })` in `src/index.ts`, backed by
+`src/status.ts` (`buildStatus`, `refreshStatus`) which reuses the same model resolution
 (session → agent → default when `sessionID` is given, else the explicit `providerID`/`modelID`).
-`refresh` clears the cache entry and re-fetches, emits `refreshed`. The `/jailbreaks` command
-becomes a thin caller of the same code.
+`refresh` clears the cache entry and re-fetches, emits `refreshed` `{ file }` when a file matched.
+The `/jailbreaks` command is a thin caller of the same code.
 
 **TUI part** (`src/tui.tsx`, export `./tui`, own id `jailbreaks.tui`, peerDeps `@opentui/core`,
-`@opentui/solid`, `solid-js`):
+`@opentui/solid`, `solid-js`, all optional; `src/tui-logic.ts` holds the pure helpers):
 
-- keymap layer with slash command `/jailbreaks` (`jailbreaks.status`) — dialog showing the
-  mapping and cache state for the composer's selected model (`context.ui.model.current()`);
-  `jailbreaks.refresh` calls the RPC and toasts the result.
-- `prompt.footer.status` slot: a small reactive badge `JB <filename>` when the selected model
-  maps to a file, nothing when unmapped.
+- palette-only keymap commands `jailbreaks.status` ("Jailbreaks: Show status") and
+  `jailbreaks.refresh` ("Jailbreaks: Refresh prompt"), group `Jailbreaks` — no `slash`, because
+  the server `/jailbreaks` command already owns that slash name. The status command shows a
+  dialog with the RPC `lines` for the composer's selected model (`context.ui.model.current()`);
+  refresh calls the RPC and toasts the result.
+- `prompt.footer.status` slot: a small reactive badge `JB · <basename>` (via `createMemo` +
+  `<Show>`) when the selected model maps to a file, nothing when unmapped or blocked; it uses the
+  local matcher built from `parseConfig(context.options).overrides` + built-ins (no RPC).
 - RPC via `context.client.rpc(Jailbreaks)`.
 
-**GUI part** (`gui/plugin.toml` + `gui/init.ts`, export `./gui-experimental`, id `jailbreaks`,
-contract `1.22`, `capabilities = ["server-rpc"]`, window half only):
+**GUI part** (`gui/plugin.toml` + `gui/init.ts` + `gui/tsconfig.json`, export `./gui-experimental`,
+id `jailbreaks`, contract `1.22`, `capabilities = ["server-rpc"]`, window half only):
 
-- `ctx.AddCommand({ id: "panel", title: "Jailbreaks: Toggle panel", slash: { name: "jailbreaks" },
-  run: () => Layout.TogglePanel("main") })`.
+- `ctx.AddCommand({ id: "panel", title: "Jailbreaks: Toggle panel", bind: "mod+shift+j",
+  run: () => Layout.TogglePanel("main") })` — palette + shortcut, no `slash` (same reason as TUI).
 - `ctx.AddPanel({ id: "main", title: "Jailbreaks", render(view, props) })` — resolves the session's
-  model through `Server.RpcAsync("jailbreaks", "status", { sessionID: props.sessionId })`, shows
-  model / rule → file / cache age+size, and a Refresh button calling `refresh`. Rendered with
-  `view.Memo` keyed on a signal fired after each async load.
+  model through `Server.RpcAsync("jailbreaks", "status" | "refresh", { sessionID: props.sessionId })`,
+  renders the RPC `lines`, shows loading/error states, and a Refresh button calling `refresh`.
+  Loads on panel focus and on session change; late responses are dropped by an attempt counter.
+  Rendered with `view.Memo` keyed on a signal fired after each async load.
 - No `process`, `network`, `workspace-write` capabilities; everything goes through the RPC.
+- Typechecked with `bun run typecheck:gui` (`tsc --noEmit -p gui/tsconfig.json`).
 
 ## Phase 3 — Antigravity rules sync CLI
 
@@ -272,15 +284,18 @@ opencode-jailbreaks antigravity <model> [--workspace [dir]] [--dry-run]
 
 - `<model>` is an Antigravity model id (`antigravity-gemini-4-argon-high`,
   `antigravity-claude-opus-4-6-thinking`, `antigravity-gemini-3.1-pro`, …) or any id the mapping
-  resolves; an explicit `antigravity-` prefix is stripped before matching so both the OpenCode
-  model id and the bare name resolve.
+  resolves. As built, no prefix stripping is needed: every built-in pattern is a `*…*` wildcard,
+  so both the OpenCode model id and the bare name resolve. The lookup uses
+  `{ providerID: "antigravity", id: model }`.
 - Resolves with the same `mapping.ts` table; fetches with the same `source.ts` fetch (no
-  `ctx.storage` here — the CLI fetches directly, no cache).
+  `ctx.storage` here — the CLI uses `new Source({ config })` with no storage, so it fetches
+  directly with only the in-memory layer).
 - Default target: `~/.gemini/config/rules/opencode-jailbreaks.md` (global; App + IDE read it).
   `--workspace [dir]` → `<dir>/.agents/rules/opencode-jailbreaks.md` (dir defaults to cwd).
 - Content is the prompt verbatim; `--dry-run` prints the resolved file and target path without
-  writing. Exit 0 on write, 1 on no match / fetch failure / IO error.
-- Prints source file, target path, bytes written.
+  writing. Exit 0 on write, 1 on no match / fetch failure / IO error / bad args.
+- Prints source file, target path, bytes written. Code: `src/antigravity.ts` (pure, injected
+  deps: `parseCliArgs`, `antigravityTarget`, `runAntigravity`) + `src/cli.ts` (bin wiring).
 
 ## Out of scope
 
