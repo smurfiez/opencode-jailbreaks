@@ -1,5 +1,13 @@
 import type { ModelRef, Resolution } from "./mapping"
 
+export function errorText(err: unknown): string {
+  if (typeof err === "object" && err !== null) {
+    const message = (err as { message?: unknown }).message
+    if (typeof message === "string" && message.length > 0) return message
+  }
+  return String(err)
+}
+
 export interface TuiModel {
   providerID: string
   modelID: string

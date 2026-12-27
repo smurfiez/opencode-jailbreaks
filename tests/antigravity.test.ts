@@ -9,6 +9,7 @@ import { createMatcher, loadBuiltinRules } from "../src/mapping"
 
 interface DepsOptions {
   text?: string | ((file: string) => string | undefined)
+  fetchError?: Error
   writeError?: Error
 }
 
@@ -26,6 +27,7 @@ function makeDeps(opts: DepsOptions = {}) {
     },
     fetchText: async (file) => {
       fetched.push(file)
+      if (opts.fetchError) throw opts.fetchError
       if (typeof opts.text === "function") return opts.text(file)
       return opts.text ?? `PROMPT:${file}`
     },
@@ -283,6 +285,17 @@ describe("runAntigravity", () => {
 
     expect(code).toBe(1)
     expect(errors).toEqual(["failed to fetch Google/Gemini-4-Argon.md"])
+    expect(writes).toEqual([])
+  })
+
+  test("fetch rejection is treated like a fetch failure (returns 1, logs, writes nothing)", async () => {
+    const { deps, writes, logs, errors } = makeDeps({ fetchError: new Error("network down") })
+
+    const code = await runAntigravity({ model: "antigravity-gemini-4-argon-high" }, deps)
+
+    expect(code).toBe(1)
+    expect(errors).toEqual(["failed to fetch Google/Gemini-4-Argon.md"])
+    expect(logs).toEqual([])
     expect(writes).toEqual([])
   })
 

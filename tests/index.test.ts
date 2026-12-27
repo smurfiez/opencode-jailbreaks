@@ -255,6 +255,15 @@ describe("plugin", () => {
     expect(disposeOrder).toEqual(["rpc", "command", "hook"])
   })
 
+  test("cleanup is idempotent: a second call does not dispose registrations again", async () => {
+    const { disposed, disposeOrder, cleanup } = await setup()
+
+    await cleanup!()
+    await cleanup!()
+    expect(disposed).toEqual({ hook: 1, command: 1, rpc: 1 })
+    expect(disposeOrder).toEqual(["rpc", "command", "hook"])
+  })
+
   test("cleanup keeps disposing remaining registrations when one dispose throws", async () => {
     const { disposed, disposeOrder, cleanup } = await setup({ commandDisposeThrows: true })
 

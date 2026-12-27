@@ -48,7 +48,7 @@ entry. No npm publish.
 
 - No copy of upstream prompt text into the repo (no vendoring, no snapshot).
 - No heuristic/auto matching — unmapped models get nothing until a rule or override exists.
-- No npm publish, no TUI/GUI parts, no V1 compatibility.
+- No npm publish, no V1 compatibility. (TUI and Desktop GUI parts are Phase 2 — built, see below.)
 - No rewriting, filtering, or wrapping of prompt text; the file is injected verbatim.
 
 ## Constraints

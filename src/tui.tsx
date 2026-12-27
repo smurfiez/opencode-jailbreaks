@@ -3,7 +3,7 @@ import { createMemo, Show } from "solid-js"
 import { parseConfig } from "./config"
 import { createMatcher, loadBuiltinRules } from "./mapping"
 import { Jailbreaks } from "./rpc"
-import { badgeLabel, refreshToast, statusDialogMessage } from "./tui-logic"
+import { badgeLabel, errorText, refreshToast, statusDialogMessage } from "./tui-logic"
 
 export default Plugin.define({
   id: "jailbreaks.tui",
@@ -23,7 +23,7 @@ export default Plugin.define({
           message: statusDialogMessage(res),
         })
       } catch (err) {
-        const message = "Status failed: " + (err instanceof Error ? err.message : String(err))
+        const message = "Status failed: " + errorText(err)
         context.ui.toast.show({ title: "Jailbreaks", message, variant: "error" })
       }
     }
@@ -32,7 +32,7 @@ export default Plugin.define({
         const res = await rpc.refresh(query())
         context.ui.toast.show({ title: "Jailbreaks", ...refreshToast(res) })
       } catch (err) {
-        const message = "Refresh failed: " + (err instanceof Error ? err.message : String(err))
+        const message = "Refresh failed: " + errorText(err)
         context.ui.toast.show({ title: "Jailbreaks", message, variant: "error" })
       }
     }

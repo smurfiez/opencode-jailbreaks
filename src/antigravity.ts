@@ -82,7 +82,12 @@ export async function runAntigravity(
     return 1
   }
   const file = resolution.file
-  const text = await deps.fetchText(file)
+  let text: string | undefined
+  try {
+    text = await deps.fetchText(file)
+  } catch {
+    text = undefined
+  }
   if (text === undefined) {
     deps.error(`failed to fetch ${file}`)
     return 1

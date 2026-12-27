@@ -22,6 +22,7 @@ describe("gui/plugin.toml", () => {
     expect(manifest.id).toBe("jailbreaks")
     expect(manifest.name).toBe("Jailbreaks")
     expect(manifest.version).toBe("0.2.0")
+    expect(manifest.version).toBe(pkg.version)
     expect(manifest.contract).toBe("1.22")
     expect(manifest.entry).toBe("init.ts")
   })

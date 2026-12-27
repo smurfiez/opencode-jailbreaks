@@ -78,7 +78,7 @@ export default Plugin.define({
     const config = parseConfig(ctx.options)
     const disposers: Array<{ name: string; dispose: () => Promise<void> | void }> = []
     const disposeAll = async () => {
-      for (const entry of [...disposers].reverse()) {
+      for (const entry of disposers.splice(0).reverse()) {
         try {
           await entry.dispose()
         } catch (err) {

@@ -1,8 +1,23 @@
 import { describe, expect, test } from "bun:test"
 import { createMatcher, loadBuiltinRules } from "../src/mapping"
-import { badgeLabel, parseStatus, refreshToast, statusDialogMessage } from "../src/tui-logic"
+import { badgeLabel, errorText, parseStatus, refreshToast, statusDialogMessage } from "../src/tui-logic"
 
 const m = createMatcher([], loadBuiltinRules())
+
+describe("errorText", () => {
+  test("extracts message from Errors and plain objects with a string message", () => {
+    expect(errorText(new Error("boom"))).toBe("boom")
+    expect(errorText({ type: "rpc.unavailable", message: "Server plugin not running" })).toBe(
+      "Server plugin not running",
+    )
+  })
+
+  test("falls back to String for non-objects and empty messages", () => {
+    expect(errorText("plain")).toBe("plain")
+    expect(errorText({ message: "" })).toBe("[object Object]")
+    expect(errorText(null)).toBe("null")
+  })
+})
 
 describe("badgeLabel", () => {
   test("built-in rules render JB · basename of the mapped file", () => {
