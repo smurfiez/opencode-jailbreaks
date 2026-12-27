@@ -1,0 +1,8 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "jailbreaks"
+name = "Jailbreaks"
+version = "0.2.0"
+contract = "1.22"
+entry = "init.ts"
+description = "Show and refresh the jailbreak prompt mapped to the session's model"
+capabilities = ["server-rpc"]

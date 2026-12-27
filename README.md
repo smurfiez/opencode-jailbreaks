@@ -102,6 +102,16 @@ The package also ships a TUI part (`opencode-jailbreaks/tui`, plugin id `jailbre
 
 The `/jailbreaks` and `/jailbreaks refresh` slash commands remain the server plugin's commands (`src/index.ts`), not TUI commands.
 
+## OpenCode Desktop
+
+The package also ships a Desktop GUI part (`opencode-jailbreaks/gui-experimental`, plugin id `jailbreaks`, window half only) that reads the session's model and calls the server plugin over the `jailbreaks` RPC.
+
+- **Approve the plugin.** Settings › Extensions › Plugins lists the Jailbreaks plugin and asks you to approve its `server-rpc` capability, which lets it call the server plugin's `status` and `refresh` RPC methods.
+- **Panel.** The palette command `Jailbreaks: Toggle panel` (default keybind `mod+shift+j`; palette-only, no slash name) opens the Jailbreaks panel with the same model, rule, and cache lines that `/jailbreaks` prints for the session's model.
+- **Refresh.** The panel's Refresh button calls the RPC `refresh` method, which clears the cached copy, refetches the matched file, and redraws the status lines.
+
+The `/jailbreaks` and `/jailbreaks refresh` slash commands remain the server plugin's commands, not Desktop commands.
+
 ## Built-in mapping policy
 
 `src/mapping.json` ships 60 built-in rules, derived from the upstream README collection tables and file tree. One rule per model or version named there, keyed on the model ID alone:
@@ -133,6 +143,7 @@ Requires [Bun](https://bun.sh).
 bun install
 bun test                      # unit tests (no network)
 bun run typecheck             # tsc --noEmit
+bun run typecheck:gui         # tsc --noEmit -p gui/tsconfig.json
 bun run validate              # check mapping.json against upstream (network)
 bun run validate -- --strict  # also fail on unmapped upstream files
 bun run validate -- --source owner/repo@branch

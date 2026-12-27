@@ -7,12 +7,14 @@
   "exports": {
     ".": "./src/index.ts",
     "./rpc": "./src/rpc.ts",
-    "./tui": "./src/tui.tsx"
+    "./tui": "./src/tui.tsx",
+    "./gui-experimental": "./gui/plugin.toml"
   },
-  "files": ["src", "README.md", "LICENSE"],
+  "files": ["src", "gui", "README.md", "LICENSE"],
   "scripts": {
     "test": "bun test",
     "typecheck": "tsc --noEmit",
+    "typecheck:gui": "tsc --noEmit -p gui/tsconfig.json",
     "validate": "bun run scripts/validate-mapping.ts"
   },
   "dependencies": {
