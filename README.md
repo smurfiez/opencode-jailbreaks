@@ -93,6 +93,15 @@ Clears the cached copy (memory and storage) for the matched file and its failure
 
 Other plugins and clients can call the plugin over RPC: import `Jailbreaks` from `opencode-jailbreaks/rpc` and use `client.rpc(Jailbreaks)`. Methods `status` and `refresh` accept `{ sessionID? }` or `{ providerID?, modelID? }` and return the status object (`model`, `rule`, `file`, `cache`, `lines` — the same text `/jailbreaks` prints). `refresh` clears the cached copy, refetches, and emits the `refreshed` event with `{ file }` when a file matched.
 
+## TUI
+
+The package also ships a TUI part (`opencode-jailbreaks/tui`, plugin id `jailbreaks.tui`) that reads the composer's selected model and calls the server plugin over the `jailbreaks` RPC.
+
+- **Palette commands.** `Jailbreaks: Show status` opens a dialog with the same model, rule, and cache lines that `/jailbreaks` prints for the selected model. `Jailbreaks: Refresh prompt` clears the cached copy, refetches the matched file, and shows a toast with the updated lines. Both commands are palette-only: they have no slash name and no default key binding.
+- **Footer badge.** `JB · <basename>` (for example `JB · BigPickle-opencode.md`) appears next to the prompt footer when the selected model maps to a file, and nothing is shown for an unmapped model or a `file: null` block. It uses the built-in rules plus `overrides` from the plugin options locally and does not call the server.
+
+The `/jailbreaks` and `/jailbreaks refresh` slash commands remain the server plugin's commands (`src/index.ts`), not TUI commands.
+
 ## Built-in mapping policy
 
 `src/mapping.json` ships 60 built-in rules, derived from the upstream README collection tables and file tree. One rule per model or version named there, keyed on the model ID alone:
